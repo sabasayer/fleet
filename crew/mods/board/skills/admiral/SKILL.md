@@ -165,6 +165,10 @@ Write one line to `~/.crew/<ship>/decisions.jsonl`:
 
 After the captain answers, write the captain's line too: `{"who":"captain","gate":"<gate>","verdict":"yes|no","reason":"<the captain's words, short>","at":"<ISO time>"}`. Write one for every gate you carry, not only `gate-captain`.
 
+### Post-release check
+
+An MR becomes `released`? Read the post-release checklist in `~/.crew/<ship>/spec/`. Do each check yourself with the tools you have. Tell the captain the result for each line: pass, fail, or not checkable, with the evidence. A check you cannot do stays open for the captain. Never mark a ship `done` or `testing` yourself. Write one line to `~/.crew/<ship>/decisions.jsonl` with `"gate":"post-release"` and `"shadow":true`. Do not delete the spec folder before this check.
+
 ### Hard limits
 
 Never, even when asked by a ship: merge an MR, post in the captain's name (MR comments, issue trackers, chat), touch production, or answer a gate without the captain's words.

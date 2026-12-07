@@ -79,7 +79,7 @@ Order numbers for the status files are in brackets. Each phase ends on its "Done
    - A message that starts with `Captain (via admiral):` is the captain's answer. The admiral carries it from its own session. Treat it as if the captain typed it here.
 
    Done when: the worktree is clean, `git log origin/<default>..HEAD` is empty, the server answers HTTP 200 on that port, the port file exists, and `ship.json` exists.
-2. **Spec** (10, `gate-spec`). Tell the captain to start a grilling session to make the spec. You cannot start it. Write the spec to the spec folder. Add three sections: allowed behavior changes, how the captain tests it on the dev server, and the mocks it needs. Give the captain `! crew-open <spec path>` to read the spec in a new herdr tab. Done when: the captain approves the spec.
+2. **Spec** (10, `gate-spec`). Tell the captain to start a grilling session to make the spec. You cannot start it. Write the spec to the spec folder. Add four sections: allowed behavior changes, how the captain tests it on the dev server, the mocks it needs, and the post-release checklist. The checklist lists what to check on the test environment after the MR is released. One line per check, each with the expected result. It names the URL or command to use. A change with nothing to check after release says so in one line. Give the captain `! crew-open <spec path>` to read the spec in a new herdr tab. Done when: the captain approves the spec.
 3. **Spike** (20, `spike`, only when a technical unknown can change the spec). Spawn with [briefs/spike.md](briefs/spike.md). One agent edits the working tree at a time. Done when: the answer is in the spec.
 4. **Red or Pin** (30). Spawn with [briefs/red.md](briefs/red.md). Gate (40, `gate-tests`): captain reads the tests. Give the command to see them: `! crew-open diff <worktree>`. Tell the captain to ask of each test: "Would it pass if the code did nothing?" If yes, send it back. The captain's session may not be in the repo, so `/diff` can fail. Back to this phase if they do not pass. Done when: the captain approves the tests.
 5. **Green or Move** (50). Spawn with [briefs/green.md](briefs/green.md). It may not edit tests. Done when: you checked its diff and its specs pass.
@@ -166,4 +166,4 @@ A long idle makes the next turn re-write the whole context. So no agent waits.
 - Never write crew files, scripts or reports into the project repo. Put them in the run folder or the spec folder.
 - Never create, move or delete tags.
 - Never deploy.
-- Delete the spec folder (`spec/`) after the last MR merges. Keep `ship.json` and `scout.md`.
+- Delete the spec folder (`spec/`) after the last MR is released and its post-release checklist is done. Keep `ship.json` and `scout.md`.

@@ -100,9 +100,19 @@ test('the request sends the token and the form fields only', async () => {
 test('the form has a Start as choice after the task field, with four options', () => {
   const html = newShipFormHtml({ fleets, form: { fleet: '', folder: '', task: '', start: 'crew' }, busy: false, result: null })
   assert.match(html, /<select name="start">/)
-  for (const text of ['Crew', 'Crew, auto plan', 'Scout first', 'Admiral: one ship per repo']) assert.ok(html.includes(`>${text}</option>`), text)
+  for (const text of ['Crew', 'Crew, auto plan', 'Scout first', 'Admiral: plan the work']) assert.ok(html.includes(`>${text}</option>`), text)
   assert.ok(html.indexOf('name="task"') < html.indexOf('name="start"'))
   assert.ok(html.includes(startHint('crew')))
+})
+
+test('Admiral invites a goal and explains how ships can be scheduled', () => {
+  const html = newShipFormHtml({ fleets, form: { fleet: 'fleet', folder: '/r', task: '', start: 'admiral' }, busy: false, result: null })
+  const hint = startHint('admiral')
+  assert.ok(html.includes(hint))
+  assert.match(hint, /goal|outcome/i)
+  assert.match(hint, /(one|single) ship/i)
+  assert.match(hint, /parallel/i)
+  assert.match(hint, /in order|in sequence|sequential|one after another/i)
 })
 
 test('the chosen start is kept, with its hint, when the form is drawn again', () => {

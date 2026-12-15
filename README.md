@@ -124,9 +124,11 @@ Every 2 minutes, fleet also runs the fleet's `release_check` for each `merged` M
 
 ## New ship
 
-The "+ new ship" button opens a form with these fields: fleet, repo folder, task, run in and model. A "Scout first" checkbox under Task starts a scout in place of a crew run. The task can have several lines, up to 4000 characters. Other control characters are refused. Fleet checks them on the server. The folder must exist and be a git repo. If it is a worktree, fleet uses the main checkout.
+Choose a fleet, an absolute folder path, a task, a provider and an optional model under "+ new ship". The folder can be a git repo or a parent folder holding repos. For a worktree, Fleet uses the main checkout. Tasks can span multiple lines up to 4000 characters.
 
-Fleet starts `claude --session-id <uuid> -n <ship> "/crew <task> fleet: <fleet>"` in a new herdr tab in the fleet's workspace. With "Scout first" ticked, the prompt is `/scout ...` and the tab name gains a `scout-` prefix. It then focuses the tab and raises Ghostty. If herdr does not answer, the page shows the command to copy. Fleet writes no ship file. The ship shows on the sea when crew writes its `ship.json`.
+Under "Start as", choose Crew, Crew with auto plan, Scout first or Admiral. With [Admiral](docs/admiral.md), describe your goal in Claude and review the proposed plan before it launches one ship, parallel ships or a sequence of stages.
+
+For a standard Claude crew run, Fleet starts `claude --session-id <uuid> -n <ship> "/crew <task> fleet: <fleet>"` in a new herdr tab in the fleet's workspace. With "Scout first" selected, the prompt is `/scout ...` and the tab name gains a `scout-` prefix. It then focuses the tab and raises Ghostty. If herdr does not answer, the page shows the command to copy. Fleet writes no ship file. The ship shows on the sea when crew writes its `ship.json`.
 
 "Run in" picks the provider: Claude, Codex or Cursor. "Model" is optional. Empty uses the default of the provider. The box suggests models for the chosen provider, and you can type any other name. Fleet remembers the last model per provider. Codex cannot take a session ID from fleet, so a Codex ship has no session to resume: jump back does not resume it.
 

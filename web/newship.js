@@ -5,7 +5,7 @@ export const START_AS = [
   ['crew', 'Crew'],
   ['auto', 'Crew, auto plan'],
   ['scout', 'Scout first'],
-  ['admiral', 'Admiral: one ship per repo'],
+  ['admiral', 'Admiral: plan the work'],
 ]
 
 export const RUN_IN = [
@@ -26,7 +26,7 @@ export const START_HINT = {
   crew: 'Every gate waits for you.',
   auto: 'No spec or tests gate: write a task clear enough to be the plan. The captain test still waits for you.',
   scout: 'Look into it before any crew run.',
-  admiral: 'Pick the folder that holds the repos. Name the repos or a rule in the task. The admiral asks you once, then starts one ship per repo.',
+  admiral: 'Pick a repo or parent folder and describe your goal. Admiral proposes one ship or several working in parallel or in sequence, then asks for your approval.',
 }
 
 export const startHint = start => START_HINT[start] ?? START_HINT.crew

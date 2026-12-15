@@ -19,8 +19,8 @@ _Avoid_: Linear project (a project is not tied to any task manager)
 One unit of work (a feature, bugfix or task) that a crew carries to the end. It may produce several merge requests.
 _Avoid_: Run, ticket (a ship is not tied to any task manager)
 
-**Convoy** (planned, not built):
-Ships in one fleet that carry one piece of work together, for example one feature in several MRs or several repos. Each ship is one MR. A convoy reaches the harbour when its last ship is done. A fleet has no end, but a convoy does.
+**Convoy**
+One or more ships in a fleet working toward a shared goal. A convoy ends when its last stage is complete.
 _Avoid_: Group, flotilla, squadron (they sound lasting, like a fleet)
 
 **Crew member**:
@@ -35,8 +35,8 @@ _Avoid_: Spike, triage, investigation ship
 The human who owns every fleet. The captain approves gates, or lets the admiral answer some of them.
 _Avoid_: User, admiral
 
-**Admiral** (planned, not built):
-A Claude session that acts for the captain across many ships. It starts ships, answers some gates by a policy, follows a ship after merge, and reports to the captain. It runs in its own terminal tab, so the captain can go to it and talk to it. See [docs/admiral.md](docs/admiral.md).
+**Admiral**
+A Claude session that plans the captain’s work, starts one or more ships in stages and relays questions and answers. See [docs/admiral.md](docs/admiral.md).
 _Avoid_: Captain (the captain is the human), manager, orchestrator
 
 **Vice-admiral** (idea only):

@@ -10,8 +10,17 @@ export const START_AS = [
 
 export const RUN_IN = [
   ['claude', 'Claude'],
+  ['codex', 'Codex'],
   ['cursor', 'Cursor'],
 ]
+
+export const MODEL_SUGGESTIONS = {
+  claude: ['opus', 'sonnet', 'haiku', 'claude-opus-5-5', 'claude-sonnet-5-5', 'claude-haiku-5-5'],
+  cursor: ['sonnet-4-thinking', 'gpt-5'],
+  codex: ['gpt-6.3-astra', 'gpt-6.2-astra', 'gpt-6.2-sol', 'gpt-6.1-terra', 'gpt-5.6-sol'],
+}
+
+export const modelSuggestions = agent => MODEL_SUGGESTIONS[agent] ?? MODEL_SUGGESTIONS.claude
 
 export const START_HINT = {
   crew: 'Every gate waits for you.',
@@ -105,9 +114,12 @@ export function newShipFormHtml({ fleets, form, busy, result }) {
     <div class="newship-images" id="newship-images">${imagesHtml(form.images ?? [])}</div>
     <p class="jump-msg bad" id="newship-image-msg"${form.imageMessage ? '' : ' hidden'}>${escapeHtml(form.imageMessage ?? '')}</p>
     <label>Run in <select name="agent">${RUN_IN.map(([value, text]) => `<option value="${value}"${(form.agent ?? 'claude') === value ? ' selected' : ''}>${text}</option>`).join('')}</select></label>
+    <label>Model <span class="dim">(optional, empty uses the default of the provider. Type any model name)</span>
+      <input name="model" list="newship-models" maxlength="80" value="${escapeHtml(form.model ?? '')}"></label>
+    ${datalistHtml('newship-models', modelSuggestions(form.agent ?? 'claude'))}
     <label>Start as <select name="start">${START_AS.map(([value, text]) => `<option value="${value}"${form.start === value ? ' selected' : ''}>${text}</option>`).join('')}</select></label>
     <p class="dim" id="newship-hint">${escapeHtml(startHint(form.start))}</p>
-    <label class="check"><input type="checkbox" name="skipPermissions"${form.skipPermissions ? ' checked' : ''}> Skip permission prompts <span class="dim">(starts claude with --dangerously-skip-permissions, or cursor-agent with --force. The session then runs every tool call without asking)</span></label>
+    <label class="check"><input type="checkbox" name="skipPermissions"${form.skipPermissions ? ' checked' : ''}> Skip permission prompts <span class="dim">(starts claude with --dangerously-skip-permissions, cursor-agent with --force, or codex with --dangerously-bypass-approvals-and-sandbox. The session then runs every tool call without asking)</span></label>
     <div class="buttons"><button type="submit"${busy ? ' disabled' : ''}>${busy ? 'Starting…' : 'Start ship'}</button><button type="button" data-newship-close>Close</button></div>
     ${message}${command}
   </form>`
@@ -129,7 +141,7 @@ export async function requestNewShip(form, token, doFetch = fetch) {
     const res = await doFetch('/api/ships/new', {
       method: 'POST',
       headers: { 'x-fleet-token': token, 'content-type': 'application/json' },
-      body: JSON.stringify({ fleet: form.fleet, folder: form.folder, task: form.task, start: form.start ?? 'crew', skipPermissions: form.skipPermissions === true, images: form.images ?? [], agent: form.agent ?? 'claude' }),
+      body: JSON.stringify({ fleet: form.fleet, folder: form.folder, task: form.task, start: form.start ?? 'crew', skipPermissions: form.skipPermissions === true, images: form.images ?? [], agent: form.agent ?? 'claude', model: form.model ?? '' }),
     })
     if (res.status === 200) return await res.json()
 

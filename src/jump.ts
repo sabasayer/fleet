@@ -11,7 +11,7 @@ const run = promisify(execFile)
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i
 
 export type LiveSession = { sessionId: string; cwd: string; pid?: number; id?: string; kind?: string }
-export type Agent = 'claude' | 'cursor'
+export type Agent = 'claude' | 'cursor' | 'codex'
 export type JumpShip = { name: string; fleetName: string; sessionId: string | null; agent: Agent; worktrees: string[] }
 export type JumpResult =
   | { status: 'focused'; message: string }
@@ -33,7 +33,7 @@ export type JumpDeps = {
 
 export const shellQuote = (text: string) => `'${text.replaceAll("'", `'\\''`)}'`
 
-const BINARY: Record<Agent, string> = { claude: 'claude', cursor: 'cursor-agent' }
+const BINARY: Record<Agent, string> = { claude: 'claude', cursor: 'cursor-agent', codex: 'codex' }
 
 export const resumeArgv = (agent: Agent, sessionId: string) => [BINARY[agent], '--resume', sessionId]
 
@@ -211,6 +211,7 @@ async function liveSessions(): Promise<LiveSession[] | null> {
 }
 
 function hasTranscript(root: string, agent: Agent, sessionId: string) {
+  if (agent === 'codex') return false
   const name = agent === 'claude' ? `${sessionId}.jsonl` : sessionId
   try {
     return readdirSync(root).some(folder => existsSync(join(root, folder, name)))

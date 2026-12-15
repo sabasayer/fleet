@@ -6,6 +6,7 @@ import { join } from 'node:path'
 import { test } from 'node:test'
 
 import type { JumpDeps } from '../src/jump.ts'
+import * as newship from '../src/newship.ts'
 import { crewPrompt, realNewShipDeps, shipName, startArgv, startCommand, startNewShip, type NewShipDeps } from '../src/newship.ts'
 
 const UUID = 'abcd1234-2222-3333-4444-555555555555'
@@ -23,7 +24,7 @@ const goodSchema = {
 const fleets = [{ id: 'shop', name: 'Webshop' }]
 
 type Calls = { socket: string; method: string; params: any }[]
-function build(over: { schema?: () => Promise<unknown>; down?: boolean; workspaces?: any[]; failStart?: boolean; dirs?: string[] } = {}) {
+function build(over: { schema?: () => Promise<unknown>; down?: boolean; workspaces?: any[]; failStart?: boolean; dirs?: string[]; ghosttyThrows?: boolean } = {}) {
   const calls: Calls = []
   let ghostty = 0
   const jumpDeps: JumpDeps = {
@@ -44,7 +45,10 @@ function build(over: { schema?: () => Promise<unknown>; down?: boolean; workspac
       return { type: 'ok' }
     },
     liveSessions: async () => [],
-    openGhostty: async () => void ghostty++,
+    openGhostty: async () => {
+      if (over.ghosttyThrows) throw new Error('open: not found')
+      ghostty++
+    },
     isDir: path => (over.dirs ?? ['/repo']).includes(path),
   }
   const deps: NewShipDeps = { uuid: () => UUID, repoRoot: async path => path, holdsRepos: () => false, saveImage: () => '', createCursorChat: async () => CHAT }
@@ -424,7 +428,141 @@ test('no cursor chat means no start', async () => {
 
 test('an unknown agent is an error, and no agent means claude', async () => {
   const t = build({ workspaces: [{ label: 'Webshop', workspace_id: 'w1' }] })
-  assert.equal((await startNewShip(form({ agent: 'vim' }), fleets, t.jumpDeps, t.deps)).status, 'error')
+  const unknown: any = await startNewShip(form({ agent: 'vim' }), fleets, t.jumpDeps, t.deps)
+  assert.deepEqual([unknown.status, unknown.message], ['error', 'Run in must be Claude, Codex or Cursor.'])
   await startNewShip(form(), fleets, t.jumpDeps, t.deps)
   assert.equal(only(t.calls, 'agent.start')[0].params.argv[0], 'claude')
+})
+
+const W1 = { workspaces: [{ label: 'Webshop', workspace_id: 'w1' }] }
+const argvOf = (t: ReturnType<typeof build>) => only(t.calls, 'agent.start')[0].params.argv
+const CREW = '/crew Fix the login bug fleet: shop'
+
+test('codexArgv builds the codex command with optional skip flag and model', () => {
+  const { codexArgv } = newship as any
+  assert.deepEqual(codexArgv('p', false, ''), ['codex', 'p'])
+  assert.deepEqual(codexArgv('p', true, ''), ['codex', '--dangerously-bypass-approvals-and-sandbox', 'p'])
+  assert.deepEqual(codexArgv('p', false, 'gpt-6.3-astra'), ['codex', '-m', 'gpt-6.3-astra', 'p'])
+  assert.deepEqual(codexArgv('p', true, 'gpt-6.2-sol'), ['codex', '--dangerously-bypass-approvals-and-sandbox', '-m', 'gpt-6.2-sol', 'p'])
+})
+
+test('a codex ship starts codex with the prompt and uses a fresh uuid as its session id', async () => {
+  const t = build(W1)
+  t.deps.createCursorChat = async () => assert.fail('codex must not create a cursor chat')
+  const result: any = await startNewShip(form({ agent: 'codex' }), fleets, t.jumpDeps, t.deps)
+  assert.equal(result.status, 'started')
+  assert.equal(result.sessionId, UUID)
+  assert.equal(result.ship, 'fix-the-login-bug-abcd')
+  assert.deepEqual(argvOf(t), ['codex', CREW])
+})
+
+test('skip permissions starts codex with the bypass flag', async () => {
+  const t = build(W1)
+  await startNewShip(form({ agent: 'codex', skipPermissions: true }), fleets, t.jumpDeps, t.deps)
+  assert.deepEqual(argvOf(t), ['codex', '--dangerously-bypass-approvals-and-sandbox', CREW])
+})
+
+test('a codex ship with a model passes -m before the prompt', async () => {
+  const t = build(W1)
+  await startNewShip(form({ agent: 'codex', model: 'gpt-6.3-astra', skipPermissions: true }), fleets, t.jumpDeps, t.deps)
+  assert.deepEqual(argvOf(t), ['codex', '--dangerously-bypass-approvals-and-sandbox', '-m', 'gpt-6.3-astra', CREW])
+})
+
+test('the codex fallback command runs codex', async () => {
+  const t = build({ down: true })
+  const result: any = await startNewShip(form({ agent: 'codex', model: 'gpt-6.2-sol' }), fleets, t.jumpDeps, t.deps)
+  assert.equal(result.status, 'fallback')
+  assert.equal(result.command, `cd '/repo' && codex '-m' 'gpt-6.2-sol' '${CREW}'`)
+})
+
+test('a codex scout and codex images use the uuid for naming and image folders', async () => {
+  const t = withImages()
+  await startNewShip(form({ agent: 'codex', scout: true, images: [PNG] }), fleets, t.jumpDeps, t.deps)
+  assert.equal(only(t.calls, 'agent.start')[0].params.name, 'scout-fix-the-login-bug-abcd')
+  assert.deepEqual(t.saved, [{ sessionId: UUID, name: '1.png', data: 'png-bytes' }])
+})
+
+test('the admiral does not run in codex', async () => {
+  const t = build()
+  const result: any = await startNewShip(form({ agent: 'codex', start: 'admiral' }), fleets, t.jumpDeps, t.deps)
+  assert.deepEqual([result.status, result.message], ['error', 'The admiral runs only in Claude.'])
+  assert.equal(only(t.calls, 'agent.start').length, 0)
+})
+
+test('claude --model comes right after claude, after the skip flag, before --session-id', async () => {
+  const plain = build(W1)
+  await startNewShip(form({ model: 'opus' }), fleets, plain.jumpDeps, plain.deps)
+  assert.deepEqual(argvOf(plain), ['claude', '--model', 'opus', '--session-id', UUID, '-n', 'fix-the-login-bug-abcd', CREW])
+  const skip = build(W1)
+  await startNewShip(form({ model: 'opus', skipPermissions: true }), fleets, skip.jumpDeps, skip.deps)
+  assert.deepEqual(argvOf(skip).slice(0, 5), ['claude', '--dangerously-skip-permissions', '--model', 'opus', '--session-id'])
+})
+
+test('cursor-agent --model comes before --trust', async () => {
+  const t = build(W1)
+  await startNewShip(form({ agent: 'cursor', model: 'gpt-5' }), fleets, t.jumpDeps, t.deps)
+  assert.deepEqual(argvOf(t), ['cursor-agent', '--model', 'gpt-5', '--trust', '--resume', CHAT, CREW])
+  const skip = build(W1)
+  await startNewShip(form({ agent: 'cursor', model: 'gpt-5', skipPermissions: true }), fleets, skip.jumpDeps, skip.deps)
+  const argv = argvOf(skip)
+  assert.equal(argv[argv.indexOf('--model') + 1], 'gpt-5')
+  assert.ok(argv.indexOf('--model') < argv.indexOf('--trust'))
+})
+
+test('the model is trimmed, and an empty, blank or missing model leaves the argv unchanged', async () => {
+  const trimmed = build(W1)
+  await startNewShip(form({ model: '  opus  ' }), fleets, trimmed.jumpDeps, trimmed.deps)
+  assert.deepEqual(argvOf(trimmed).slice(0, 3), ['claude', '--model', 'opus'])
+  for (const agent of ['claude', 'cursor', 'codex']) {
+    const base = build(W1)
+    await startNewShip(form({ agent }), fleets, base.jumpDeps, base.deps)
+    for (const model of ['', '   ', undefined]) {
+      const t = build(W1)
+      const result: any = await startNewShip(form({ agent, model }), fleets, t.jumpDeps, t.deps)
+      assert.equal(result.status, 'started', `${agent} ${JSON.stringify(model)}`)
+      assert.deepEqual(argvOf(t), argvOf(base), `${agent} ${JSON.stringify(model)}`)
+      assert.equal(argvOf(t).some((a: string) => a === '--model' || a === '-m'), false)
+    }
+  }
+})
+
+test('a model with a bad shape is refused before herdr is touched', async () => {
+  const t = build()
+  for (const model of ['-x', '--model', 'a b', 'a;b', 'a\nb', '.hidden', 'a'.repeat(81), 5, null, true, {}, ['opus']]) {
+    const result: any = await startNewShip(form({ model }), fleets, t.jumpDeps, t.deps)
+    assert.deepEqual([result.status, result.message], ['error', 'Model has a character that is not allowed.'], JSON.stringify(model))
+  }
+  assert.equal(t.calls.length, 0)
+})
+
+test('models with dots, colons, slashes and dashes, up to 80 characters, are accepted', async () => {
+  for (const model of ['claude-opus-5-5', 'gpt-5.1-codex', 'a/b:c_d-e', 'a'.repeat(80)]) {
+    const t = build(W1)
+    const result: any = await startNewShip(form({ model }), fleets, t.jumpDeps, t.deps)
+    assert.equal(result.status, 'started', model)
+    assert.ok(argvOf(t).includes(model))
+  }
+})
+
+test('herdr missing from the PATH says fleet cannot find the herdr command', async () => {
+  const t = build({ schema: async () => { throw new Error('ENOENT') } })
+  const result: any = await startNewShip(form(), fleets, t.jumpDeps, t.deps)
+  assert.equal(result.status, 'fallback')
+  assert.equal(result.message, 'Fleet cannot find the herdr command (is it on the PATH that started fleet?). Run this command in a terminal.')
+})
+
+test('herdr that is there but whose socket does not answer keeps the old message', async () => {
+  const t = build({ down: true })
+  const result: any = await startNewShip(form(), fleets, t.jumpDeps, t.deps)
+  assert.equal(result.status, 'fallback')
+  assert.equal(result.message, 'herdr did not answer. Run this command in a terminal.')
+})
+
+test('an openGhostty that throws still reports the ship as started', async () => {
+  const t = build({ ...W1, ghosttyThrows: true })
+  const result: any = await startNewShip(form(), fleets, t.jumpDeps, t.deps)
+  assert.equal(result.status, 'started')
+  assert.equal(result.sessionId, UUID)
+  assert.equal(only(t.calls, 'agent.start').length, 1)
+  assert.equal(only(t.calls, 'agent.focus').length, 1)
 })

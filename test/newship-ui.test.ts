@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict'
 import { test } from 'node:test'
 
-import { startHint, newShipFormHtml, preselectedRepo, repoChoices, requestNewShip, startingHtml, WAIT_MS, imagesHtml, pastedImageFiles, MAX_IMAGE_BYTES } from '../web/newship.js'
+import { RUN_IN, startHint, newShipFormHtml, preselectedRepo, repoChoices, requestNewShip, startingHtml, WAIT_MS, imagesHtml, pastedImageFiles, MAX_IMAGE_BYTES } from '../web/newship.js'
 import { panelHtml } from '../web/panel.js'
 
 const ID = '11111111-2222-3333-4444-555555555555'
@@ -92,7 +92,7 @@ test('the request sends the token and the form fields only', async () => {
   assert.equal(ok.status, 'started')
   assert.equal(seen[0], '/api/ships/new')
   assert.equal(seen[1].headers['x-fleet-token'], 'tok')
-  assert.deepEqual(JSON.parse(seen[1].body), { fleet: 'f', folder: '/r', task: 't', start: 'crew', skipPermissions: false, images: [], agent: 'claude' })
+  assert.deepEqual(JSON.parse(seen[1].body), { fleet: 'f', folder: '/r', task: 't', start: 'crew', skipPermissions: false, images: [], agent: 'claude', model: '' })
   assert.equal((await requestNewShip({}, 't', (async () => ({ status: 403 })) as any)).status, 'error')
   assert.equal((await requestNewShip({}, 't', (async () => { throw new Error('x') }) as any)).status, 'error')
 })
@@ -168,4 +168,59 @@ test('the form offers Claude and Cursor, and sends the choice', async () => {
     return { status: 200, json: async () => ({ status: 'started' }) } as any
   })
   assert.equal(sent.agent, 'cursor')
+})
+
+test('Run in lists Claude, Codex, Cursor in that order', () => {
+  assert.deepEqual(RUN_IN.map(([value, text]: string[]) => [value, text]), [['claude', 'Claude'], ['codex', 'Codex'], ['cursor', 'Cursor']])
+  const html = newShipFormHtml({ fleets: [], form: { fleet: '', folder: '', task: '', agent: 'codex' }, busy: false, result: null })
+  assert.match(html, /<option value="codex" selected>Codex<\/option>/)
+  assert.ok(html.indexOf('value="claude"') < html.indexOf('value="codex"') && html.indexOf('value="codex"') < html.indexOf('value="cursor"'))
+})
+
+const datalists = (html: string) => [...html.matchAll(/<datalist id="([^"]*)">(.*?)<\/datalist>/gs)].map(m => ({ id: m[1], values: [...m[2].matchAll(/value="([^"]*)"/g)].map(v => v[1]) }))
+const modelList = (html: string) => {
+  const input = /<input[^>]*name="model"[^>]*>/.exec(html)?.[0] ?? ''
+  const id = /list="([^"]*)"/.exec(input)?.[1]
+
+  return datalists(html).find(d => d.id === id)?.values
+}
+const modelForm = (agent: string, model = '') => newShipFormHtml({ fleets: [], form: { fleet: '', folder: '', task: '', agent, model }, busy: false, result: null })
+
+test('the form has a Model text input after Run in, wired to a datalist', () => {
+  const html = modelForm('claude')
+  assert.match(html, /<input[^>]*name="model"/)
+  assert.match(html, /<input[^>]*name="model"[^>]*list="/)
+  assert.ok(html.indexOf('name="agent"') < html.indexOf('name="model"'))
+  assert.doesNotMatch(/<input[^>]*name="model"[^>]*>/.exec(html)![0], /required/)
+})
+
+test('the model datalist depends on the chosen agent', () => {
+  assert.deepEqual(modelList(modelForm('claude')), ['opus', 'sonnet', 'haiku', 'claude-opus-5-5', 'claude-sonnet-5-5', 'claude-haiku-5-5'])
+  assert.deepEqual(modelList(modelForm('cursor')), ['sonnet-4-thinking', 'gpt-5'])
+  assert.deepEqual(modelList(modelForm('codex')), ['gpt-6.3-astra', 'gpt-6.2-astra', 'gpt-6.2-sol', 'gpt-6.1-terra', 'gpt-5.6-sol'])
+})
+
+test('the typed model is kept and escaped when the form is drawn again', () => {
+  assert.match(modelForm('codex', 'gpt-6.3-astra'), /<input[^>]*name="model"[^>]*value="gpt-6.3-astra"/)
+  assert.doesNotMatch(modelForm('claude', '"><script>'), /<script>/)
+})
+
+test('the skip permissions hint mentions codex and its bypass flag', () => {
+  const html = newShipFormHtml({ fleets: [], form: { fleet: '', folder: '', task: '', agent: 'claude' }, busy: false, result: null })
+  assert.ok(html.includes('--dangerously-bypass-approvals-and-sandbox'))
+  assert.match(html, /codex/i)
+})
+
+test('the request sends the model, empty when none', async () => {
+  const send = async (form: object) => {
+    let sent: any
+    await requestNewShip({ fleet: 'f', folder: '/r', task: 't', ...form }, 'tok', async (_url: string, init: any) => {
+      sent = JSON.parse(init.body)
+      return { status: 200, json: async () => ({ status: 'started' }) } as any
+    })
+
+    return sent
+  }
+  assert.equal((await send({ agent: 'codex', model: 'gpt-6.3-astra' })).model, 'gpt-6.3-astra')
+  assert.equal((await send({})).model, '')
 })

@@ -148,9 +148,22 @@ export function promptFor(start: StartAs, task: string, fleet: string, skipPermi
   return crewPrompt(task, fleet)
 }
 
-export const startArgv = (uuid: string, ship: string, prompt: string, skipPermissions = false) => [
+const MODEL = /^[A-Za-z0-9][A-Za-z0-9._:/-]{0,79}$/
+const MODEL_ERROR = 'Model has a character that is not allowed.'
+
+function modelOf(value: unknown): { ok: true; value: string } | { ok: false; message: string } {
+  if (value === undefined) return { ok: true, value: '' }
+  if (typeof value !== 'string') return { ok: false, message: MODEL_ERROR }
+  const trimmed = value.trim()
+  if (trimmed && !MODEL.test(trimmed)) return { ok: false, message: MODEL_ERROR }
+
+  return { ok: true, value: trimmed }
+}
+
+export const startArgv = (uuid: string, ship: string, prompt: string, skipPermissions = false, model = '') => [
   'claude',
   ...(skipPermissions ? ['--dangerously-skip-permissions'] : []),
+  ...(model ? ['--model', model] : []),
   '--session-id',
   uuid,
   '-n',
@@ -158,9 +171,17 @@ export const startArgv = (uuid: string, ship: string, prompt: string, skipPermis
   prompt,
 ]
 
-export const cursorArgv = (chatId: string, prompt: string, skipPermissions = false) => [
+export const codexArgv = (prompt: string, skipPermissions = false, model = '') => [
+  'codex',
+  ...(skipPermissions ? ['--dangerously-bypass-approvals-and-sandbox'] : []),
+  ...(model ? ['-m', model] : []),
+  prompt,
+]
+
+export const cursorArgv = (chatId: string, prompt: string, skipPermissions = false, model = '') => [
   'cursor-agent',
   ...(skipPermissions ? ['--force'] : []),
+  ...(model ? ['--model', model] : []),
   '--trust',
   '--resume',
   chatId,
@@ -188,10 +209,13 @@ export async function startNewShip(input: any, fleets: Pick<Fleet, 'id' | 'name'
   const known = fleets.find(f => f.id === fleetText.value) ?? fleets.find(f => f.name === fleetText.value)
   const fleet = known?.id ?? fleetText.value
   const fleetName = known?.name ?? fleetText.value
-  const agent: Agent | null = input?.agent === undefined || input.agent === 'claude' ? 'claude' : input.agent === 'cursor' ? 'cursor' : null
-  if (!agent) return { status: 'error', message: 'Run in must be Claude or Cursor.' }
+  const agent: Agent | null = input?.agent === undefined ? 'claude' : input.agent === 'claude' || input.agent === 'cursor' || input.agent === 'codex' ? input.agent : null
+  if (!agent) return { status: 'error', message: 'Run in must be Claude, Codex or Cursor.' }
+  const modelText = modelOf(input?.model)
+  if (!modelText.ok) return { status: 'error', message: modelText.message }
+  const model = modelText.value
   const start = startAsOf(input)
-  if (agent === 'cursor' && start === 'admiral') return { status: 'error', message: 'The admiral runs only in Claude.' }
+  if (agent !== 'claude' && start === 'admiral') return { status: 'error', message: 'The admiral runs only in Claude.' }
   const sessionId = agent === 'cursor' ? await deps.createCursorChat(folder) : deps.uuid()
   if (!sessionId) return { status: 'error', message: 'cursor-agent could not make a chat. Check that it is installed and logged in.' }
   const quiet = input?.quiet === true
@@ -200,7 +224,8 @@ export async function startNewShip(input: any, fleets: Pick<Fleet, 'id' | 'name'
   const paths = pasted.value.map(({ ext, data }, i) => deps.saveImage(sessionId, `${i + 1}.${ext}`, data))
   const task = paths.length ? `${taskText.value}\nImages:\n${paths.map(path => `- ${path}`).join('\n')}` : taskText.value
   const prompt = promptFor(start, task, fleet, skipPermissions)
-  const argv = agent === 'cursor' ? cursorArgv(sessionId, prompt, skipPermissions) : startArgv(sessionId, ship, prompt, skipPermissions)
+  const argv =
+    agent === 'cursor' ? cursorArgv(sessionId, prompt, skipPermissions, model) : agent === 'codex' ? codexArgv(prompt, skipPermissions, model) : startArgv(sessionId, ship, prompt, skipPermissions, model)
   const command = startCommand(folder, argv)
   const moved = folder === folderText.value ? '' : ` Used the main checkout ${folder}.`
   const common = { ship, sessionId, fleet, folder, start }
@@ -208,14 +233,19 @@ export async function startNewShip(input: any, fleets: Pick<Fleet, 'id' | 'name'
   const { herdr, message: unsupportedMessage } = await herdrVerdict(jumpDeps)
   if (herdr === 'unsupported') return { status: 'unsupported', message: unsupportedMessage, command }
   const client = herdr === 'ok' ? await defaultClient(jumpDeps) : null
-  if (!client) return { status: 'fallback', message: 'herdr did not answer. Run this command in a terminal.', command, ...common }
+  if (!client) {
+    const missing = herdr === 'missing' ? 'Fleet cannot find the herdr command (is it on the PATH that started fleet?).' : 'herdr did not answer.'
+
+    return { status: 'fallback', message: `${missing} Run this command in a terminal.`, command, ...common }
+  }
 
   try {
     await startInWorkspace(client, { name: ship, fleetName }, folder, argv, !quiet)
-    if (!quiet) await jumpDeps.openGhostty()
   } catch (error) {
     return { status: 'error', message: `Could not start the ship in herdr: ${message(error)}` }
   }
+  // Ghostty is macOS only. The tab exists by now, so a failed open is not a failed start.
+  if (!quiet) await jumpDeps.openGhostty().catch(() => undefined)
 
   return { status: 'started', message: `Started ${ship} in the "${fleetName}" workspace.${moved}`, ...common }
 }

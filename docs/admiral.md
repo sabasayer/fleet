@@ -2,27 +2,34 @@
 
 Status: levels 1 (launcher) and 2 (watch and relay) built. Steering from fleet and levels 3-4 are design only.
 
-The admiral is a Claude session that does the captain's work across many ships. The captain decides how much it may do. Every ship it starts is a normal ship: its own session and its own terminal tab, so the captain can go to any of them.
+The admiral is a Claude session that plans and coordinates the captain’s work. The captain decides how much it may do. Every ship it starts is a normal ship: its own session and its own terminal tab, so the captain can go to any of them.
 
 ## Levels
 
 Build in this order. Each level works without the next one.
 
-1. **Launcher.** `/admiral` reads a brief, lists the repos, and asks the captain to confirm. Then it starts one ship per repo through fleet, and exits.
+1. **Launcher.** The admiral plans the work with the captain and launches each approved stage through Fleet.
 2. **Gate answering.** The admiral answers some gates by a policy. It writes a shadow verdict on `gate-captain`.
 3. **Follow-through.** After merge it waits for release, runs the e2e test in the acceptance environment, marks the ship done, and reports.
 4. **Intake.** It checks the captain's list on a timer, proposes what to do, and starts work after the captain's yes.
 
 ## Level 1: launcher
 
-- `/admiral` is a skill. It starts ships and exits. It does not stay to watch them. The new-ship form starts it too: "Start as: Admiral" opens it in its own tab, in the folder that holds the repos.
+Choose Admiral in New ship or run `/admiral <goal> fleet: <fleet>` in a repo or parent folder. Optionally add `repos:` with names or a folder and a selection rule.
+
+| Goal | Plan |
+|---|---|
+| Fix a typo here | One ship |
+| Update unrelated docs in two repos | Two ships together |
+| Add an API and update two clients | One API ship, then two clients together once the contract is available |
+
+The admiral explains the assignments and dependencies and asks once to launch the plan. `--yes` skips launch confirmation. More than four ships triggers a usage warning. Independent changes in one repo need separate branches and worktrees.
+
 - It starts each ship with `POST /api/ships/new`, the same call as the new-ship form. Fleet stays the only place that starts ships.
 - `quiet: true` on that call: no Ghostty raise and no tab focus. A batch would steal focus once per ship.
-- The shared brief is one file in `~/.crew/<convoy>/brief.md`. Each ship's task text names its repo and points to that file.
-- The repo list comes from the captain: names, or a folder plus a rule. The admiral prints the list and asks once. `--yes` skips the question.
-- More than 4 ships: it warns and asks again. There is no queue.
-- One failed start does not stop the others. The admiral lists each failure with the exact line to run again. It does not retry.
-- Its output is one line per ship: name, repo, how to jump. The fleet sea shows the gates.
+- The admiral tracks assignments, launch state, session IDs and verified handoffs in `~/.crew/<convoy>/brief.md`. Each ship reads its own assignment.
+- A failed launch leaves independent starts in its stage free to proceed. The admiral reports failures without retrying. It checks every expected result before starting the next stage. If a dependency must be on the default branch, the admiral waits for it there.
+- Resume with `/admiral watch <convoy>`. The admiral checks the saved plan against Fleet and run files to avoid duplicate launches. Older convoys without a plan remain watch-only.
 
 New lines in the `/crew` text, like `fleet:` and `linear:`:
 - `convoy: <name>`: crew passes it to `crew-ship create --convoy`. `ship.json` gets a `convoy` field. Fleet shows it in the side panel. Old ships have no field.

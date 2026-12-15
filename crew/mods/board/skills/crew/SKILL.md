@@ -16,6 +16,8 @@ Before you ask, find the shared premise. Two failed attempts often rest on one w
 
 At the start of a run, tell the captain in three lines: the goal, the problem, and the smallest change you expect. Do not wait for a reply. If the code shows the asked change is not needed, show the proof and stop.
 
+With `convoy: <name>`, read the shared `brief:` before choosing a branch. Follow the shared rules and only the assignment, acceptance check and handoff for your `ship:` name. For an older brief without assignments, use the shared task. If your entry or required input is missing, ask the admiral. Keep your worktree and branch distinct from other ships. Include the requested output paths or links in your final report. Pass `--convoy <name>` to `crew-ship create` in every mode.
+
 ## Pick the mode
 
 - **Feature or bugfix:** Spec, Red, Green. Tests fail first, then pass.
@@ -69,10 +71,9 @@ Order numbers for the status files are in brackets. Each phase ends on its "Done
    - There with any other `kind`? That name belongs to another ship. Never add an MR to it. Add a short suffix to the ticket name, for example `-2`, and create a new ship file.
    - No ship file yet? Create it: `crew-ship create <ship> --title "<title>" --fleet <fleet> [--task <link>] [--convoy <name>] --repo <main checkout> --remote <host/project path> --worktree <worktree> --branch <branch>`.
    - A Notion page link in the `/crew` text or in the Linear issue description (a proposal or a defect): fetch it with Notion MCP. It is the source for the Spec, next to the issue. Write its link at the top of the Spec. A proposal is large: keep the parts this ticket covers, and name the parts it leaves out.
-   - `convoy: <name>` in the `/crew` text: the admiral started this ship with others. Pass `--convoy <name>` to `crew-ship create`. The text also names a shared brief, `~/.crew/<convoy>/brief.md`. Read it: it is the source for the Spec.
    - `auto: plan` in the `/crew` text: the plan is already clear. Then `gate-spec` and `gate-tests` do not wait for the captain:
      - Write the Spec from the brief, with no grilling session. Still add its three sections.
-     - At each of the two gates, check the work as the captain would: the Spec covers the brief, and each test fails if the code does nothing. Pass the gate yourself, or send the work back.
+     - At each of the two gates, check the work as the captain would: the Spec covers your assignment and shared rules, and each test fails if the code does nothing. Pass the gate yourself, or send the work back.
      - Add one line per gate to `~/.crew/<ticket>/decisions.jsonl`: `{"who":"first-mate","gate":"gate-spec","verdict":"yes","reason":"auto: plan; <one line>","evidence":["<spec path>"],"at":"<ISO time>"}`.
      - `gate-captain` and every later step still wait for the captain.
    - `Images:` lines in the `/crew` text: the captain pasted screenshots in fleet. Read each image. Copy the files into the spec folder, and link them in the Spec where they apply. Sub-agents only see the Spec, so a screenshot that is not in the Spec is lost to them.

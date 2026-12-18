@@ -1,6 +1,6 @@
 ---
-name: crew
-description: Run a ticket through a chain of specialist agents with captain gates.
+name: crew-b
+description: Trial variant B of crew (Unhobble trims). Run a ticket through a chain of specialist agents with captain gates.
 disable-model-invocation: true
 ---
 

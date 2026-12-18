@@ -22,7 +22,7 @@ crew-status --run <run folder> <role> <state> "<summary>" [--order N] [--phase "
 - **Queue every role at the start.** Run `crew-status` with `queued` and its `--order` for each planned role, all in one command, joined by `;`. Without a file, the board cannot show what comes next.
 - **Waits.** An agent that must wait for a gate, or for more than 1 hour, writes a handoff note, sets `blocked` and ends (see [briefs/common.md](briefs/common.md)). It does not stay idle.
 - **Gates are roles.** One file per gate: `gate-spec`, `gate-tests`, `gate-captain`. Set `blocked` while the captain must act, and `done` after the yes. The summary says what the captain must do.
-- **Order.** One whole number for each role. Steps of 10. Parallel agents share a number. The numbers are in the phase list of the crew skill.
+- **Order.** One whole number for each role. Steps of 10. Parallel agents share a number. The numbers are in the phase lists in `full.md` and in Lean mode of `SKILL.md`.
 - **A skipped role** gets `done` and the summary `skipped`. Do not delete its file.
 - **Name.** The role name is the file name without `.json`.
 - **Long call.** Before a call of about 10 minutes (Docker, e2e), set the phase in the same command, for example `crew-status ... --phase "docker run, about 10 min"; <long command>; crew-status ...`. Add "about X min" only when you know the time. The second `crew-status` sets it again after the call. A `running` file with no update for 15 minutes shows as stale.

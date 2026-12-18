@@ -13,4 +13,4 @@ Then check what the change can break outside the diff. Grep for the callers of e
 
 Your role name is `review-standards`, `review-spec` or `review-adversary`. The adversary keeps only findings that a command you ran proves. Drop the rest. Follow [common.md](common.md).
 
-Done when: you read every changed file, and every finding has `file:line | problem | fix`.
+Done when: you read every changed file, and every finding has `file:line | kind | problem | fix`. `kind` is a short reusable label in kebab case, like `missing-null-guard`. Reuse one from the ship's `findings.jsonl` when it fits.

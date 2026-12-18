@@ -8,6 +8,7 @@ Start the dev server and use a browser tool (for example the Chrome DevTools too
 - List each UI you could not reach and what mock it needs.
 - Use `take_snapshot` (text) in place of screenshots and `evaluate_script` when you can. One `evaluate_script` per question.
 - Save one screenshot for each UI as proof, and one more for each problem. You are the only agent that opens an image. Open one only for a problem.
+- Log each problem: `crew-finding browser <kind> "<summary>" --outcome open --file <path>`.
 - Stop every server you started.
 - Follow [common.md](common.md).
 

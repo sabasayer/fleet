@@ -1,0 +1,133 @@
+#!/usr/bin/env python3
+import argparse
+import glob
+import json
+import os
+import random
+import subprocess
+import sys
+from datetime import datetime
+
+WEIGHTS = {"input": 1, "cache_write_5m": 1.25, "cache_write_1h": 2, "cache_read": 0.1, "output": 5}
+GAP_CAP_SECONDS = 300
+
+
+def crew_root():
+    return os.environ.get("CREW_BOARD_ROOT") or os.path.expanduser("~/.crew")
+
+
+def claude_root():
+    return os.environ.get("CLAUDE_CONFIG_DIR") or os.path.expanduser("~/.claude")
+
+
+def read_jsonl(path):
+    try:
+        with open(path) as f:
+            for raw in f:
+                try:
+                    yield json.loads(raw)
+                except ValueError:
+                    pass
+    except FileNotFoundError:
+        return
+
+
+def is_captain(d):
+    if d.get("type") != "user" or d.get("isMeta"):
+        return False
+    content = (d.get("message") or {}).get("content")
+    if isinstance(content, list):
+        if any(b.get("type") == "tool_result" for b in content if isinstance(b, dict)):
+            return False
+        content = " ".join(b.get("text", "") for b in content if isinstance(b, dict))
+    return isinstance(content, str) and content.strip() != "" and not content.lstrip().startswith("<")
+
+
+def cost(ship):
+    folder = os.path.join(crew_root(), ship)
+    try:
+        with open(os.path.join(folder, "ship.json")) as f:
+            session = json.load(f).get("session") or {}
+    except FileNotFoundError:
+        sys.exit(f"crew-cost: no ship file for {ship}")
+    sid = session.get("id") if isinstance(session, dict) else session
+    mains = glob.glob(os.path.join(claude_root(), "projects", "*", f"{sid}.jsonl")) if sid else []
+    if not mains:
+        sys.exit(f"crew-cost: no session log for {ship} (session {sid})")
+    files = mains + glob.glob(os.path.join(mains[0][: -len(".jsonl")], "subagents", "*.jsonl"))
+
+    tokens = dict.fromkeys(WEIGHTS, 0)
+    seen, times, captain = set(), [], 0
+    for path in files:
+        for d in read_jsonl(path):
+            if d.get("timestamp"):
+                times.append(datetime.fromisoformat(d["timestamp"].replace("Z", "+00:00")))
+            if path == mains[0] and is_captain(d):
+                captain += 1
+            m = d.get("message")
+            usage = m.get("usage") if isinstance(m, dict) else None
+            if not usage or (m.get("id"), path) in seen:
+                continue
+            seen.add((m.get("id"), path))
+            split = usage.get("cache_creation") or {}
+            w1h = split.get("ephemeral_1h_input_tokens", 0) or 0
+            tokens["input"] += usage.get("input_tokens", 0) or 0
+            tokens["cache_write_1h"] += w1h
+            tokens["cache_write_5m"] += (usage.get("cache_creation_input_tokens", 0) or 0) - w1h
+            tokens["cache_read"] += usage.get("cache_read_input_tokens", 0) or 0
+            tokens["output"] += usage.get("output_tokens", 0) or 0
+
+    times.sort()
+    active = sum(min((b - a).total_seconds(), GAP_CAP_SECONDS) for a, b in zip(times, times[1:]))
+    gates = sum(1 for d in read_jsonl(os.path.join(folder, "decisions.jsonl")) if d.get("who") == "captain" and d.get("gate"))
+    return {
+        "ship": ship,
+        "sessions": len(files),
+        "tokens": tokens,
+        "weighted": round(sum(tokens[k] * w for k, w in WEIGHTS.items()), 2),
+        "active_minutes": round(active / 60, 1),
+        "captain_messages": captain,
+        "gate_answers": gates,
+        "stepped_in": max(captain - 1 - gates, 0),
+    }
+
+
+def blind(base, a, b, out):
+    os.makedirs(out, exist_ok=True)
+    trees = [a, b]
+    random.shuffle(trees)
+    key = dict(zip(("X", "Y"), (os.path.abspath(t) for t in trees)))
+    for label, tree in key.items():
+        diff = subprocess.run(["git", "-C", tree, "diff", base], capture_output=True, text=True, check=True).stdout
+        with open(os.path.join(out, f"{label}.diff"), "w") as f:
+            f.write(diff)
+    with open(os.path.join(out, ".key.json"), "w") as f:
+        json.dump(key, f)
+    print(f"wrote X.diff and Y.diff to {out}. Pick one, then read .key.json.")
+
+
+if len(sys.argv) > 1 and sys.argv[1] == "blind":
+    p = argparse.ArgumentParser(prog="crew-cost blind", description="Write two diffs as X and Y in random order, with a hidden key.")
+    p.add_argument("base", help="base commit both trees started from")
+    p.add_argument("tree_a")
+    p.add_argument("tree_b")
+    p.add_argument("--out", required=True)
+    a = p.parse_args(sys.argv[2:])
+    blind(a.base, a.tree_a, a.tree_b, a.out)
+    sys.exit(0)
+
+p = argparse.ArgumentParser(
+    prog="crew-cost",
+    description="Tokens, active time and captain messages of one ship, from its Claude session logs. `crew-cost blind` writes a blind diff pair.",
+)
+p.add_argument("ship")
+p.add_argument("--json", action="store_true")
+a = p.parse_args()
+r = cost(a.ship)
+if a.json:
+    print(json.dumps(r))
+else:
+    t = r["tokens"]
+    print(f"{r['ship']}: weighted {r['weighted']:,.0f} | active {r['active_minutes']} min | stepped in {r['stepped_in']} "
+          f"(captain messages {r['captain_messages']}, gate answers {r['gate_answers']}) | sessions {r['sessions']}")
+    print("  " + " ".join(f"{k} {v:,}" for k, v in t.items()))

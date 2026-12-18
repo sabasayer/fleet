@@ -10,4 +10,4 @@ Question: `<one question>`.
 - Restore with `git checkout -- <files>`. Delete throwaway files. Check `git status --short`: it shows nothing.
 - Send your status at each step. Follow [common.md](common.md).
 
-Done when: the report gives yes or no for each item, the working fix with code, and proof paths. Under 400 words.
+Done when: the report gives yes or no for each item, the working fix with code, and proof paths.

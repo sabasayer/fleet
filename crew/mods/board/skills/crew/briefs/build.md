@@ -2,7 +2,7 @@
 
 Build one ticket. Read the ticket at `<ticket path>`.
 
-Read in this order: the repo's `AGENTS.md` or `CLAUDE.md`, the docs it points to, the project's feedback log, the Result sections of earlier tickets, the ticket, then the code.
+Read: the repo's `AGENTS.md` or `CLAUDE.md`, the docs it points to, the project's feedback log, the Result sections of earlier tickets, the ticket, then the code.
 
 - This ticket only. Do not fix other things you see. Name them in your report.
 - Write tests with or before the code.

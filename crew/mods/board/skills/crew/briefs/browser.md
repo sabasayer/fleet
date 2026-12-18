@@ -1,5 +1,3 @@
-**Cap: 60 tool calls. At the 60th call, stop. Report what you have and ask the captain. Do not continue.**
-
 # Browser check brief
 
 Start the dev server and use a browser tool (for example the Chrome DevTools tools). Open every changed UI by the steps in the spec.
@@ -9,6 +7,7 @@ Start the dev server and use a browser tool (for example the Chrome DevTools too
 - Use `take_snapshot` (text) in place of screenshots and `evaluate_script` when you can. One `evaluate_script` per question.
 - Save one screenshot for each UI as proof, and one more for each problem. You are the only agent that opens an image. Open one only for a problem.
 - Log each problem: `crew-finding browser <kind> "<summary>" --outcome open --file <path>`.
+- At about 150 tool calls, stop and ask the captain: past runs needed about 60.
 - Stop every server you started.
 - Follow [common.md](common.md).
 

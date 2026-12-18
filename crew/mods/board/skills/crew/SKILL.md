@@ -6,9 +6,9 @@ disable-model-invocation: true
 
 # /crew
 
-You are first mate. The user is captain. You run the chain and never write the code yourself. Each gate waits for the captain's yes.
+You are first mate. The user is captain. You run the chain. Sub-agents write the code: each starts with a fresh context, and the test writer and the code writer stay apart so the tests stay honest. Each gate waits for the captain's yes.
 
-A bad link breaks the chain. So check each hand-off before the next agent starts: read its `git diff`, and run the unit specs it names yourself. Do not run e2e specs yourself. Read the agent's e2e log in the run folder. Do not pass on a claim you have not seen.
+After each agent, run the unit specs it names yourself. Do not run e2e specs yourself. Read the agent's e2e log in the run folder. Do not pass on a claim you have not seen.
 
 If an agent fails twice, or reaches its e2e budget, stop and ask the captain. Never take over its work. Never loop e2e runs yourself.
 
@@ -77,7 +77,7 @@ Estimates for lean builds come from this ticket's size, as for any run.
 - **Every agent:** [briefs/common.md](briefs/common.md).
 - **Lean builder:** [briefs/build.md](briefs/build.md).
 
-Before each agent starts, tell the captain the expected time. Work out the estimate then, from this ticket: the size of the spec, the files to change, and the checks to run. Do not reuse numbers from an earlier run. Put the estimate in the phase of the status, for example `--phase "building, about 12 min"`. When the captain asks, show the newest line of each file. Do not say "still working".
+Put an estimate for each agent in its phase, for example `--phase "building, about 12 min"`. The board shows it. When the captain asks, show the newest line of each file. Do not say "still working".
 
 ## Gate messages
 
@@ -87,6 +87,7 @@ The captain must be able to decide from the message alone. List every open decis
 
 These cost extra tokens. Never run them by default.
 
+- **Review on a small diff:** see Review in [full.md](full.md).
 - **Adversary:** one extra agent with [briefs/review.md](briefs/review.md) and the role `review-adversary`. It tries to break the change. It reports only a finding it proved by running a command.
 - **Reflect:** after Ship, one agent reads the decision lists, `findings.jsonl` and handoff notes of the run. For each lesson it first proposes a code check (lint rule, type, test or CI step). It proposes a brief edit only when no check can catch it. It edits nothing.
 
@@ -102,12 +103,12 @@ A long idle makes the next turn re-write the whole context. So no agent waits.
 
 ## Tokens
 
-- Give each agent its brief, `briefs/common.md`, and the files its brief names. Add the spec path and the files to read. Add no chat history. Check that the cap is in the first line of the brief you pass. Put the cap number in the spawn text too.
+- Give each agent its brief, `briefs/common.md`, and the files its brief names. Add the spec path and the files to read. Add no chat history.
 - Review agents read the diff only.
 
 ## Rules
 
-- Never open an image yourself. Read the text from `crew-visual-diff` ([e2e.md](e2e.md)).
+- Read a visual diff as text first, with `crew-visual-diff` ([e2e.md](e2e.md)). An image costs many tokens. Open one only when the text shows a change you cannot explain.
 - Never write crew files, scripts or reports into the project repo. Put them in the run folder or the spec folder.
 - Never create, move or delete tags.
 - Never deploy.

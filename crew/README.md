@@ -58,6 +58,8 @@ The crew skill has a lean mode: ticket, one builder, prove, captain test, push.
 It skips the spec gate and review. Use it for prototypes, game toys, solo repos and small fixes.
 Ask for it by name, for example `/crew-board:crew lean`.
 
+`/crew-board:crew-retro` reads the findings that runs log with `crew-finding`, plus the human MR comments. It proposes code checks (lint rules, types, tests, CI steps) for findings that repeat, and lists brief rules that no finding needs. You approve each one. Run it about once a month.
+
 The plugin ships `/crew-board:game-prototype` too. It runs a game prototype from idea to findings.
 It grills the idea, plans small toys, scaffolds a pure sim with a bot playtester, and builds each ticket with lean crew.
 After each playtest it logs the feedback and grills the next step. It ends with a findings doc and a plan for the real game.

@@ -1,0 +1,54 @@
+#!/usr/bin/env python3
+import argparse
+import json
+import os
+import re
+import sys
+from datetime import datetime, timezone
+
+MAX_TEXT = 200
+SOURCES = ("review-standards", "review-spec", "review-adversary", "browser", "prove", "ci", "captain", "mr-review")
+KIND = re.compile(r"^[a-z0-9]+(-[a-z0-9]+)*$")
+
+p = argparse.ArgumentParser(
+    prog="crew-finding",
+    description="Log one finding to the ship's findings.jsonl, so a retro can turn repeated findings into lint rules, tests or CI checks.",
+)
+p.add_argument("source", choices=SOURCES, help="who found it")
+p.add_argument("kind", help="short reusable label in kebab case, like missing-null-guard; reuse an existing label when one fits")
+p.add_argument("summary", help="one short line: what was wrong")
+p.add_argument("--outcome", required=True, choices=("fixed", "rejected", "open"))
+p.add_argument("--reason", help="why it was rejected; required with --outcome rejected")
+p.add_argument("--file", help="file the finding is about")
+p.add_argument("--gate", choices=("lint", "type", "test", "ci", "none"), help="the code check that could catch it next time")
+p.add_argument("--run", default=os.environ.get("CREW_RUN"), help="run folder (or set CREW_RUN)")
+a = p.parse_args()
+
+summary = " ".join(a.summary.split())
+reason = " ".join((a.reason or "").split()) or None
+if not a.run:
+    sys.exit("crew-finding: no run folder. Pass --run <folder> or set CREW_RUN.")
+if not KIND.match(a.kind) or len(a.kind) > 40:
+    sys.exit("crew-finding: kind must be kebab case, at most 40 characters, like missing-null-guard.")
+if not summary or len(summary) > MAX_TEXT:
+    sys.exit(f"crew-finding: the summary needs 1-{MAX_TEXT} characters.")
+if a.outcome == "rejected" and not reason:
+    sys.exit("crew-finding: a rejected finding needs --reason.")
+
+run = os.path.abspath(os.path.expanduser(a.run))
+ship = os.path.join(os.path.dirname(run), re.sub(r"-mr\d+$", "", os.path.basename(run)))
+os.makedirs(ship, exist_ok=True)
+line = {
+    "source": a.source,
+    "kind": a.kind,
+    "summary": summary,
+    "file": a.file,
+    "outcome": a.outcome,
+    "reason": reason,
+    "gate": a.gate,
+    "run": os.path.basename(run),
+    "at": datetime.now(timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ"),
+}
+with open(os.path.join(ship, "findings.jsonl"), "a") as f:
+    f.write(json.dumps(line, separators=(",", ":")) + "\n")
+print(f"finding logged: {a.kind}")

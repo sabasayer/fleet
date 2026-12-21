@@ -63,7 +63,25 @@ class CrewCostTest(unittest.TestCase):
         # gaps in seconds: 30, 1, 29, 60, 180 (to the sub-agent line), 3300 capped to 300, 60, 60
         self.assertEqual(got["active_minutes"], 12.0)
         # the first message starts the run; one captain line in decisions.jsonl is a gate answer
-        self.assertEqual((got["captain_messages"], got["gate_answers"], got["stepped_in"]), (3, 1, 1))
+        self.assertEqual((got["captain_messages"], got["gate_answers"], got["stepped_in"]), (2, 1, 1))
+
+    def write_main(self, *lines):
+        with open(f"{self.root}/claude/projects/-some-repo/{SID}.jsonl", "w") as f:
+            f.writelines(lines)
+
+    def test_slash_launch_is_the_start_and_only_real_captain_text_counts(self):
+        at = "2026-01-01T10:00:00Z"
+        for name in ("crew", "crew-b"):
+            self.write_main(
+                human("a question before the run", at),
+                human(f"<command-message>{name}</command-message>\n<command-name>/{name}</command-name>\n<command-args>x</command-args>", at),
+                human("yes, spec is fine", at),
+                line(type="user", timestamp=at, isCompactSummary=True, message={"role": "user", "content": "This session is being continued"}),
+                human("<pasted_content id=\"1\">log</pasted_content> fix this", at),
+                human("<task-notification>done</task-notification>", at),
+            )
+            got = json.loads(self.run_cost("ship-a", "--json").stdout)
+            self.assertEqual((got["captain_messages"], got["gate_answers"], got["stepped_in"]), (2, 1, 1))
 
     def test_missing_ship_or_session_fails(self):
         self.assertNotEqual(self.run_cost("nope").returncode, 0)
@@ -80,6 +98,11 @@ class CrewCostTest(unittest.TestCase):
             open(f"{self.root}/{name}/f.txt", "w").write(text)
             g("commit", "-qam", name, cwd=f"{self.root}/{name}")
         out = f"{self.root}/blind"
+        open(f"{self.root}/a/new.txt", "w").write("not committed\n")
+        r = self.run_cost("blind", base, f"{self.root}/a", f"{self.root}/b", "--out", out)
+        self.assertNotEqual(r.returncode, 0)
+        self.assertIn("uncommitted", r.stderr)
+        os.remove(f"{self.root}/a/new.txt")
         r = self.run_cost("blind", base, f"{self.root}/a", f"{self.root}/b", "--out", out)
         self.assertEqual(r.returncode, 0, r.stderr)
         key = json.load(open(f"{out}/.key.json"))
